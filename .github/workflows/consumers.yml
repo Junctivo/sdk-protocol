@@ -1,0 +1,56 @@
+name: consumer-conformance
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: sdk-protocol
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Junctivo/redact-node
+          path: redact-node
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Junctivo/redact-dotnet
+          path: redact-dotnet
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Junctivo/sdk-node
+          path: sdk-node
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Junctivo/sdk-dotnet
+          path: sdk-dotnet
+      # The platform is private (A2P3-LLC org): GITHUB_TOKEN can't read it, so this
+      # needs PLATFORM_READ_TOKEN — a fine-grained PAT, resource owner A2P3-LLC,
+      # read-only Contents on junctivo-platform — stored as a repo secret here.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: A2P3-LLC/junctivo-platform
+          path: platform
+          token: ${{ secrets.PLATFORM_READ_TOKEN }}
+      - run: bash sdk-protocol/scripts/verify-consumers.sh
+      - run: bash sdk-protocol/scripts/verify-versions.sh
+      - run: npm ci && npm test && npm run build
+        working-directory: redact-node
+      - run: npm ci && npm test && npm run build
+        working-directory: sdk-node
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: sdk-dotnet/global.json
+      - run: dotnet test -c Release
+        working-directory: sdk-dotnet
+      - run: dotnet test -c Release
+        working-directory: redact-dotnet
+        env:
+          JUNCTIVO_PROTOCOL_ROOT: ${{ github.workspace }}/sdk-protocol
